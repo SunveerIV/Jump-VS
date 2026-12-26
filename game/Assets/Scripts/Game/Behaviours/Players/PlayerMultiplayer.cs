@@ -25,9 +25,8 @@ namespace Game.Behaviours.Players {
         [SerializeField] private Rigidbody2D rb;
         
         //Network Variables
-        private readonly NetworkVariable<PlayerState> playerState = new();
-        private readonly NetworkVariable<bool> hasLost = new(false);
-        private readonly NetworkVariable<float> networkScore = new(0);
+        private readonly NetworkVariable<PlayerState> playerState = new(PlayerState.Airborne, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<float> networkScore = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         
         //Cached References
         private Camera mainCamera;
@@ -37,7 +36,6 @@ namespace Game.Behaviours.Players {
         private float cameraVelocityY;
         
         public float Score => networkScore.Value;
-        public bool HasLost => hasLost.Value;
         
         public static PlayerMultiplayer Create(PlayerMultiplayer prefab, Vector3 position, ILevel level, ulong clientID) {
             PlayerMultiplayer player = Instantiate(prefab, position, Quaternion.identity);
@@ -51,6 +49,8 @@ namespace Game.Behaviours.Players {
             base.OnNetworkSpawn();
             IgnoreCollisionsWithOtherPlayers();
             SetCamera();
+            score = new();
+            level = FindFirstObjectByType<TwoPlayerLevel>();
             InitializeBorderSprite();
             InitializeAudioSource();
         }
@@ -113,10 +113,7 @@ namespace Game.Behaviours.Players {
             LineDirector.Create(lineDirectorPrefab, this);
         }
         
-        public void Launch(Vector3 directorPosition) => LaunchServerRpc(directorPosition);
-
-        [ServerRpc]
-        private void LaunchServerRpc(Vector3 directorPosition) {
+        public void Launch(Vector3 directorPosition) {
             this.Unstick();
             rb.linearVelocity = (directorPosition - transform.position) * Player.VELOCITY_AMPLIFIER;
             playerState.Value = PlayerState.Airborne;
@@ -127,7 +124,7 @@ namespace Game.Behaviours.Players {
                 score.Bounce();
             }
             else if (playerState.Value == PlayerState.Airborne) {
-                PlayStickSoundClientRpc();
+                audioSource.PlayOneShot(stickSound);
                 var distanceFromCenter = MathF.Abs(transform.position.x - newPlatform.gameObject.transform.position.x);
                 var landEvent = new LandEvent(newPlatform.Index, distanceFromCenter, newPlatform.ScoreMultiplier);
                 score.LandOnPlatform(landEvent);
@@ -146,35 +143,20 @@ namespace Game.Behaviours.Players {
 
         private void CollideWithBorder() {
             score.Bounce();
-            PlayBounceSoundClientRpc();
+            audioSource.PlayOneShot(bounceSound); 
         }
 
         private void OnCollisionEnter2D(Collision2D collision) {
-            if (!IsServer) return;
+            if (!IsOwner) return;
 
             if (collision.TryGetInterface(out IPlatform newPlatform)) CollideWithPlatform(newPlatform);
             if (collision.TryGetInterface(out IKillCollider killCollider)) CollideWithKillCollider();
             if (collision.TryGetInterface(out IBorder border)) CollideWithBorder();
         }
 
-        [ClientRpc]
-        private void PlayBounceSoundClientRpc() {
-            if (!IsOwner) return;
-            
-            audioSource.PlayOneShot(bounceSound);
-        }
-
-        [ClientRpc]
-        private void PlayStickSoundClientRpc() {
-            if (!IsOwner) return;
-            
-            audioSource.PlayOneShot(stickSound);
-        }
-
         private void CollideWithKillCollider() {
-            if (!IsServer) return;
+            if (!IsOwner) return;
             
-            hasLost.Value = true;
             rb.simulated = false;
             level.EndGame();
         }

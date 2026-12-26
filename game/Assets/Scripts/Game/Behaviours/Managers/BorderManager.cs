@@ -5,8 +5,9 @@ using Game.Constants;
 namespace Game.Behaviours.Managers {
     public class BorderManager : NetworkBehaviour {
         
-        public static BorderManager Create(BorderManager prefab) {
+        public static BorderManager Create(BorderManager prefab, bool multiplayer = false) {
             var border = Instantiate(prefab);
+            if (multiplayer) border.NetworkObject.Spawn(true);
             return border;
         }
 

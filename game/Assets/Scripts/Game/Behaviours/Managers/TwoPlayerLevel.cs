@@ -22,25 +22,23 @@ namespace Game.Behaviours.Managers {
         private BorderManager borders;
         private SingleplayerCanvas gui;
         
-        private bool clientInitialized;
-
         private Dictionary<int, PlatformMultiplayer> platforms;
         private List<PlayerMultiplayer> players;
+        private byte numPlayers;
         
         private float highestPlatform;
         
         private ushort platformIndex = 0;
         
         public override void OnNetworkSpawn() {
+            base.OnNetworkSpawn();
             InitializeClient();
             InitializeServer();
         }
 
         private void InitializeClient() {
             if (!IsClient) return;
-            if (clientInitialized) return;
             
-            clientInitialized = true;
             InitializeGui();
         }
 
@@ -64,6 +62,7 @@ namespace Game.Behaviours.Managers {
             
             platforms = new Dictionary<int, PlatformMultiplayer>();
             players = new List<PlayerMultiplayer>();
+            numPlayers = 2;
             highestPlatform = -1f;
             InstantiatePlatform();
             float playerStartPosX = platforms[0].transform.position.x;
@@ -83,7 +82,7 @@ namespace Game.Behaviours.Managers {
         }
 
         private void InitializeBorders() {
-            borders = BorderManager.Create(borderPrefab);
+            borders = BorderManager.Create(borderPrefab, true);
         }
         
         private IEnumerator UpdateEverySecond() {
@@ -97,7 +96,7 @@ namespace Game.Behaviours.Managers {
         private void UpdateBorders() {
             float minY = float.MaxValue;
             float maxY = float.MinValue;
-            foreach (var player in players) {
+            foreach (var player in FindObjectsByType<PlayerMultiplayer>(FindObjectsSortMode.None)) {
                 float playerY = player.transform.position.y;
                 if (playerY < minY) minY = playerY;
                 if (playerY > maxY) maxY = playerY;
@@ -139,13 +138,14 @@ namespace Game.Behaviours.Managers {
             platforms.Add(platformIndex, platform);
             platformIndex++;
         }
+
+        public void UpdateScore() => UpdateScoreServerRpc();
         
-        public void UpdateScore() {
-            UpdateScoreTextClientRpc();
-        }
-        
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void UpdateScoreServerRpc() => UpdateScoreClientRpc();
+
         [ClientRpc]
-        public void UpdateScoreTextClientRpc() {
+        private void UpdateScoreClientRpc() {
             this.ExecuteAtEndOfFrame(() => {
                 PlayerMultiplayer[] players = FindObjectsByType<PlayerMultiplayer>(FindObjectsSortMode.None);
                 bool player0IsMe = players[0].OwnerClientId == NetworkManager.Singleton.LocalClientId;
@@ -156,13 +156,11 @@ namespace Game.Behaviours.Managers {
             });
         }
 
-        public void EndGame() {
-            int activePlayers = 0;
-            foreach (var player in players) {
-                activePlayers += player.HasLost ? 0 : 1;
-            }
+        public void EndGame() => EndGameServerRpc();
             
-            if (activePlayers > 0) return;
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void EndGameServerRpc() {
+            if (--numPlayers > 0) return;
             
             foreach (var player in players) {
                 player.EndGameClientRpc();
