@@ -31,7 +31,7 @@ namespace Game.Behaviours.Managers {
         
         private ushort platformIndex = 0;
         
-        private void OnClientConnected(ulong clientId) {
+        public override void OnNetworkSpawn() {
             InitializeClient();
             InitializeServer();
         }
@@ -46,6 +46,17 @@ namespace Game.Behaviours.Managers {
 
         private void InitializeServer() {
             if (!IsServer) return;
+            
+            NetworkManager.OnClientConnectedCallback += OnClientConnected;
+        }
+
+        public override void OnNetworkDespawn() {
+            if (NetworkManager == null) return;
+
+            NetworkManager.OnClientConnectedCallback -= OnClientConnected;
+        }
+
+        private void OnClientConnected(ulong clientId) {
             if (NetworkManager.Singleton.ConnectedClients.Count < 2) return;
             
             InitializeKillCollider();
@@ -129,15 +140,6 @@ namespace Game.Behaviours.Managers {
             platformIndex++;
         }
         
-        private void OnEnable() {
-            NetworkManager.Singleton.OnClientConnectedCallback += OnClientConnected;
-        }
-
-        private void OnDisable() {
-            if (NetworkManager.Singleton == null) return;
-            NetworkManager.Singleton.OnClientConnectedCallback -= OnClientConnected;
-        }
-
         public void UpdateScore() {
             UpdateScoreTextClientRpc();
         }
