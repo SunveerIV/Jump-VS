@@ -65,7 +65,7 @@ namespace Game.Behaviours.Directors {
             Vector2 inputPosition;
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX || UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
             inputPosition = Input.mousePosition;
-#elif UNITY_IOS || UNITY_ANDROID
+#else
                 if (Input.touchCount > 0) {
                     inputPosition = Input.GetTouch(0).position;
                 }
