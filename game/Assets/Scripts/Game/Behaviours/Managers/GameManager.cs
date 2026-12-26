@@ -12,6 +12,7 @@ namespace Game.Behaviours.Managers {
         [Header("Prefabs")]
         [SerializeField] private LevelSingleplayer levelSingleplayerPrefab;
         [SerializeField] private TwoPlayerLevel twoPlayerLevelPrefab;
+        [SerializeField] private Canvas multiplayerLobbyPrefab;
         [SerializeField] private NetworkManager networkManagerPrefab;
 
         private GameMode gameMode;
@@ -49,6 +50,11 @@ namespace Game.Behaviours.Managers {
             }
         }
 
+        private void SpawnTwoPlayerLevel() {
+            var level = Instantiate(twoPlayerLevelPrefab);
+            level.NetworkObject.Spawn(destroyWithScene: true);
+        }
+
         private void LoadGame() {
             switch (gameMode) {
                 case GameMode.Singleplayer: {
@@ -56,8 +62,9 @@ namespace Game.Behaviours.Managers {
                     break;
                 }
                 case GameMode.Multiplayer: {
-                    Instantiate(networkManagerPrefab);
-                    Instantiate(twoPlayerLevelPrefab);
+                    var networkManager = Instantiate(networkManagerPrefab);
+                    networkManager.OnServerStarted += SpawnTwoPlayerLevel;
+                    Instantiate(multiplayerLobbyPrefab);
                     break;
                 }
             }

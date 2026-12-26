@@ -99,3 +99,7 @@ crashlytics-build.properties
 # Optional Packages
 /[Aa]ssets/ParrelSync
 /[Aa]ssets/ParrelSync.meta
+
+# AI development tools
+/.claude/
+/.agents/
